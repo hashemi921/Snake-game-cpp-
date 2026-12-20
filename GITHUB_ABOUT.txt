@@ -1,0 +1,3 @@
+A C++17 and raylib arcade game featuring Snake gameplay, level progression, enemy snakes, boss fights, upgrades, customizable skins, and a Persian/English UI.
+
+Suggested topics: cpp, c-plus-plus, raylib, game-development, snake-game, cmake, 2d-game
