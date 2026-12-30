@@ -30,7 +30,11 @@ const int SCREEN_HEIGHT = 800;
 // Resolve bundled resources relative to the executable, not the process working directory.
 const char* GetAssetPath(const char* fileName)
 {
+#ifdef __ANDROID__
+    return TextFormat("%s", fileName);     // APK assets root
+#else
     return TextFormat("%sassets/%s", GetApplicationDirectory(), fileName);
+#endif
 }
 
 float GetUIScale()
@@ -3135,12 +3139,22 @@ void UpdateBestRecords(int level, int score, int& bestLevel, int& bestScore)
 // Main
 // ------------------------------------------------------------
 
+#ifdef __ANDROID__
+#include "android_touch.h"
+#endif
+
 int main()
 {
     std::srand((unsigned int)std::time(nullptr));
+#ifdef __ANDROID__
+    InitWindow(0, 0, "Snake");
+    SetExitKey(0);
+    chdir(GetAndroidApp()->activity->internalDataPath);   // save files
+#else
     SetConfigFlags(FLAG_WINDOW_RESIZABLE);
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Snake");
     SetWindowMinSize(BASE_SCREEN_WIDTH, BASE_SCREEN_HEIGHT);
+#endif
     InitAudioDevice();
     Sound eatSound=LoadSound(GetAssetPath("eat.wav"));
     gFont=LoadFontEx(GetAssetPath("Poppins-Bold.ttf"),64,0,0);
@@ -3269,6 +3283,26 @@ int main()
     const Rectangle damageUpgradeButtonRect = {270,300,34,34};
     while (!WindowShouldClose())
     {
+#ifdef __ANDROID__
+        PollActivityResults();
+        const bool back = IsKeyPressed(KEY_BACK);
+        if (state == PLAYING)
+        {
+            if (gPaused && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) gPaused = false;
+            else if (back) gPaused = !gPaused;
+            if (!IsWindowFocused()) gPaused = true;
+        }
+        else
+        {
+            gPaused = false;
+            if (back)
+            {
+                if (state == PROFILE) state = SETTINGS;
+                else if (state == MENU) break;
+                else state = MENU;
+            }
+        }
+#endif
         // A photo dropped on the window becomes the player photo (Profile page only)
         if (IsFileDropped())
         {
@@ -3389,6 +3423,10 @@ int main()
         else if (state == PROFILE)
         {
             Rectangle nameBox = { 430, 127, 300, 46 };
+#ifdef __ANDROID__
+            if (ButtonHit(nameBox)) CallActivity("askName");
+            if (ButtonHit(Rectangle{ 225, 105, 90, 105 })) CallActivity("pickPhoto");
+#else
             if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
             {
                 bool hit = CheckCollisionPointRec(GetUIMousePosition(), nameBox);
@@ -3399,6 +3437,7 @@ int main()
                 gNameFocus = hit;
             }
             if (gNameFocus) UpdateNameInput();
+#endif
 
             if (ButtonHit(Rectangle{222, 330, 216, 60}))
             {
@@ -3421,9 +3460,16 @@ int main()
         // ====================================================
         // PLAYING
         // ====================================================
-        else if (state == PLAYING)
+        else if (state == PLAYING
+#ifdef __ANDROID__
+                 && !gPaused
+#endif
+                )
         {
             ReadDirectionInput(snake);
+#ifdef __ANDROID__
+            UpdateTouch(snake, level >= ENEMY_START_LEVEL, playerDamage);
+#endif
 
             // Enemy snakes: spawning, moving, arrows. S shoots (from level 11).
             UpdateEnemySystem(GetFrameTime(), snake, level, hp, maxHP);
@@ -3780,6 +3826,9 @@ int main()
         }
 
         EndMode2D();
+#ifdef __ANDROID__
+        if (state == PLAYING) DrawTouchControls(level >= ENEMY_START_LEVEL);
+#endif
         EndDrawing();
     }
     UnloadTexture(settingsTexture);
@@ -3798,6 +3847,9 @@ int main()
     UnloadEnemySkins();
     for (int k = 0; k < 4; k++) UnloadImage(gSkinImg[k]);
     UnloadSound(eatSound);
+#ifdef __ANDROID__
+    CallActivity("quit");
+#endif
     CloseWindow();
     return 0;
 }
